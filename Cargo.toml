@@ -1,0 +1,61 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+license = "GPL-3.0-or-later"
+authors = ["HyprFiles Contributors"]
+
+[workspace.dependencies]
+hyprfiles-core = { path = "crates/hyprfiles-core" }
+hyprfiles-filesystem = { path = "crates/hyprfiles-filesystem" }
+hyprfiles-navigation = { path = "crates/hyprfiles-navigation" }
+hyprfiles-search = { path = "crates/hyprfiles-search" }
+hyprfiles-transfers = { path = "crates/hyprfiles-transfers" }
+hyprfiles-archive = { path = "crates/hyprfiles-archive" }
+hyprfiles-metadata = { path = "crates/hyprfiles-metadata" }
+hyprfiles-preview = { path = "crates/hyprfiles-preview" }
+hyprfiles-permissions = { path = "crates/hyprfiles-permissions" }
+hyprfiles-devices = { path = "crates/hyprfiles-devices" }
+hyprfiles-settings = { path = "crates/hyprfiles-settings" }
+hyprfiles-plugins = { path = "crates/hyprfiles-plugins" }
+hyprfiles-ui = { path = "crates/hyprfiles-ui" }
+
+anyhow = "1.0.105"
+thiserror = "2.0.24"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+toml = "1.2.3"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+regex = "1.13.2"
+crossbeam-channel = "0.5.17"
+tempfile = "3.27.0"
+url = "2.5.9"
+percent-encoding = "2.3.2"
+mime_guess = "2.0.5"
+sha2 = "0.11.3"
+blake3 = "1.8.9"
+hex = "0.4.3"
+zip = "9.10.1"
+tar = "0.4.47"
+flate2 = "1.1.11"
+xz2 = "0.1.7"
+sevenz-rust2 = "0.30.0"
+gtk = { package = "gtk4", version = "0.11.5", features = ["v4_24"] }
+gio = { version = "0.22.11", features = ["v2_80"] }
+glib = "0.22.11"
+relm4 = { version = "0.11.0", default-features = false, features = ["macros"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+[profile.dev]
+opt-level = 0
+debug = 1

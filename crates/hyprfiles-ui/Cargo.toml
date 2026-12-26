@@ -1,0 +1,29 @@
+[package]
+name = "hyprfiles-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "GTK4/Relm4 user interface for HyprFiles"
+
+[dependencies]
+hyprfiles-core.workspace = true
+hyprfiles-filesystem.workspace = true
+hyprfiles-navigation.workspace = true
+hyprfiles-search.workspace = true
+hyprfiles-transfers.workspace = true
+hyprfiles-archive.workspace = true
+hyprfiles-metadata.workspace = true
+hyprfiles-preview.workspace = true
+hyprfiles-permissions.workspace = true
+hyprfiles-devices.workspace = true
+hyprfiles-settings.workspace = true
+hyprfiles-plugins.workspace = true
+gtk.workspace = true
+gio.workspace = true
+glib.workspace = true
+relm4.workspace = true
+tracing.workspace = true
+crossbeam-channel.workspace = true
+regex.workspace = true

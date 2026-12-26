@@ -1,0 +1,52 @@
+# Maintainer: HyprFiles Contributors <hyprfiles@users.noreply.github.com>
+#
+# Builds the tagged GitHub release tarball. To package an unpublished local
+# checkout, create the source archive first and point `source` at it, e.g.:
+#   git archive --format=tar.gz --prefix=hyprfiles-0.1.0/ \
+#       -o packaging/arch/hyprfiles-0.1.0.tar.gz HEAD
+# and replace the `source` line below with `hyprfiles-$pkgver.tar.gz`.
+
+pkgname=hyprfiles
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Native GTK4 file manager with dual panes, previews, safe archives and background transfers"
+arch=('x86_64' 'aarch64')
+url="https://github.com/hyprfiles/hyprfiles"
+license=('GPL-3.0-or-later')
+depends=('gtk4' 'glib2' 'glibc' 'gcc-libs' 'gdk-pixbuf2' 'shared-mime-info' 'hicolor-icon-theme' 'mpv')
+makedepends=('cargo' 'rust')
+optdepends=(
+  'ffmpeg: audio and video metadata previews and grid video thumbnails'
+  'poppler: PDF previews (pdftoppm and pdfinfo)'
+  'xdg-utils: open files with the desktop default application'
+  'udisks2: mount, unmount and eject removable volumes'
+  'gvfs: SFTP/SMB remotes and trash support'
+  'unzip: optional zip archive fallback'
+  'kitty: default terminal when $TERMINAL is unset'
+)
+source=("$pkgname-$pkgver.tar.gz::https://github.com/hyprfiles/hyprfiles/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+  export CARGO_HOME="${CARGO_HOME:-$srcdir/cargo-home}"
+  cargo build --release --locked
+}
+
+check() {
+  cd "$srcdir/$pkgname-$pkgver"
+  export CARGO_HOME="${CARGO_HOME:-$srcdir/cargo-home}"
+  cargo test --workspace --all-targets --locked
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+  install -Dm755 target/release/hyprfiles "$pkgdir/usr/bin/hyprfiles"
+  install -Dm644 data/io.github.hyprfiles.HyprFiles.desktop \
+    "$pkgdir/usr/share/applications/io.github.hyprfiles.HyprFiles.desktop"
+  install -Dm644 data/io.github.hyprfiles.HyprFiles.metainfo.xml \
+    "$pkgdir/usr/share/metainfo/io.github.hyprfiles.HyprFiles.metainfo.xml"
+  install -Dm644 data/io.github.hyprfiles.HyprFiles.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.hyprfiles.HyprFiles.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

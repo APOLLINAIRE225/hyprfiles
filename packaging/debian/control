@@ -1,0 +1,33 @@
+Source: hyprfiles
+Section: utils
+Priority: optional
+Maintainer: HyprFiles Contributors <hyprfiles@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo,
+               rustc (>= 1.93),
+               pkgconf,
+               libgtk-4-dev (>= 4.24),
+               libglib2.0-dev (>= 2.80),
+               libgdk-pixbuf-2.0-dev,
+               libmpv-dev
+Standards-Version: 4.7.0
+Homepage: https://github.com/hyprfiles/hyprfiles
+Rules-Requires-Root: no
+
+Package: hyprfiles
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, shared-mime-info, hicolor-icon-theme
+Recommends: xdg-utils, gvfs, ffmpeg, poppler-utils
+Suggests: udisks2, unzip
+Description: native GTK4 file manager with dual panes and background transfers
+ HyprFiles is a keyboard-friendly file manager written in Rust with GTK4 and
+ GIO. It blends into the desktop's GTK theme and offers grid, list, compact
+ and dual-pane views, tabs, bookmarks, editable locations and trash.
+ .
+ It provides a background transfer queue with pause/resume and conflict
+ resolution, instant in-folder filtering and recursive search (name, regex,
+ extension, kind, MIME, size and date), safe archive extraction and creation
+ (ZIP, TAR, TAR.GZ, TAR.XZ and 7Z), lazy previews for images, text, PDF,
+ audio/video metadata and archives, checksums, a duplicate finder, file
+ comparison, UNIX permission editing, bulk rename and an internal command
+ palette.

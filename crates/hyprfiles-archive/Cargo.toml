@@ -1,0 +1,19 @@
+[package]
+name = "hyprfiles-archive"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Safe archive listing, extraction and creation (ZIP, TAR, TAR.GZ, TAR.XZ, 7Z)"
+
+[dependencies]
+zip.workspace = true
+tar.workspace = true
+flate2.workspace = true
+xz2.workspace = true
+sevenz-rust2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

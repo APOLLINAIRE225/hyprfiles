@@ -1,0 +1,20 @@
+[package]
+name = "hyprfiles-metadata"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Checksums, UNIX metadata, file comparison and duplicate detection"
+
+[dependencies]
+hyprfiles-core.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+blake3.workspace = true
+hex.workspace = true
+mime_guess.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

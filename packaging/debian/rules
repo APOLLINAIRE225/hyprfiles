@@ -1,0 +1,23 @@
+#!/usr/bin/make -f
+# Build and install HyprFiles without a Cargo Debian helper. The crate graph
+# is pure Rust and links against system GTK4/GIO via pkg-config.
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	cargo build --release --locked
+
+override_dh_auto_test:
+	cargo test --workspace --all-targets --locked
+
+override_dh_auto_install:
+	install -Dm755 target/release/hyprfiles debian/hyprfiles/usr/bin/hyprfiles
+	install -Dm644 data/io.github.hyprfiles.HyprFiles.desktop \
+		debian/hyprfiles/usr/share/applications/io.github.hyprfiles.HyprFiles.desktop
+	install -Dm644 data/io.github.hyprfiles.HyprFiles.metainfo.xml \
+		debian/hyprfiles/usr/share/metainfo/io.github.hyprfiles.HyprFiles.metainfo.xml
+	install -Dm644 data/io.github.hyprfiles.HyprFiles.svg \
+		debian/hyprfiles/usr/share/icons/hicolor/scalable/apps/io.github.hyprfiles.HyprFiles.svg
+	install -Dm644 packaging/debian/copyright debian/hyprfiles/usr/share/doc/hyprfiles/copyright
+	install -Dm644 LICENSE debian/hyprfiles/usr/share/doc/hyprfiles/LICENSE

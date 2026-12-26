@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=HyprFiles
+GenericName=File Manager
+Comment=Native GTK4 file manager with dual panes, previews, archives and a transfer queue
+Exec=hyprfiles %u
+Icon=io.github.hyprfiles.HyprFiles
+Terminal=false
+Categories=GTK;System;FileTools;FileManager;
+MimeType=inode/directory;
+Keywords=file;files;folder;manager;browser;trash;archive;search;dual pane;
+StartupNotify=true
+StartupWMClass=io.github.hyprfiles.HyprFiles
