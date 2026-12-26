@@ -765,7 +765,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "hyprfiles-ui",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-archive"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "sevenz-rust2",
@@ -788,7 +788,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "percent-encoding",
  "serde",
@@ -798,7 +798,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-devices"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gio",
  "glib",
@@ -808,7 +808,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-filesystem"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gio",
  "glib",
@@ -820,7 +820,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-metadata"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "hex",
@@ -834,7 +834,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-navigation"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glib",
  "hyprfiles-core",
@@ -842,7 +842,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-permissions"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "tempfile",
  "thiserror",
@@ -850,7 +850,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-plugins"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "tempfile",
  "thiserror",
@@ -858,7 +858,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-preview"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hyprfiles-archive",
  "mime_guess",
@@ -868,7 +868,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-search"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hyprfiles-core",
  "mime_guess",
@@ -880,7 +880,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-settings"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hyprfiles-core",
  "serde",
@@ -891,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-transfers"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gio",
  "glib",
@@ -903,7 +903,7 @@ dependencies = [
 
 [[package]]
 name = "hyprfiles-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "crossbeam-channel",
  "gio",

@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "HyprFiles desktop application"
+description = "Native GTK4 file manager with dual panes, live folders and Undo/Redo"
 default-run = "hyprfiles"
 
 [[bin]]
@@ -17,3 +17,43 @@ hyprfiles-ui.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+[package.metadata.deb]
+name = "hyprfiles"
+maintainer = "HyprFiles Contributors <hyprfiles@users.noreply.github.com>"
+copyright = "2026, HyprFiles Contributors"
+license-file = ["../../LICENSE", "0"]
+section = "utils"
+priority = "optional"
+depends = "libc6, libgcc-s1, libgtk-4-1, libglib2.0-0t64 | libglib2.0-0, libgdk-pixbuf-2.0-0, libmpv2, libegl1, liblzma5, shared-mime-info, hicolor-icon-theme"
+recommends = "xdg-utils, gvfs, ffmpeg, poppler-utils"
+suggests = "udisks2, unzip"
+extended-description = """HyprFiles is a keyboard-friendly file manager written in Rust with GTK4 and GIO. It follows the desktop GTK theme, icon theme, fonts and light/dark preference, and offers grid, list, compact and dual-pane views, tabs, live directory monitoring, Undo/Redo, an embedded libmpv audio/video player, background transfers, search, safe archive handling and previews."""
+assets = [
+  ["target/release/hyprfiles", "usr/bin/", "755"],
+  ["../../data/io.github.hyprfiles.HyprFiles.desktop", "usr/share/applications/", "644"],
+  ["../../data/io.github.hyprfiles.HyprFiles.metainfo.xml", "usr/share/metainfo/", "644"],
+  ["../../data/io.github.hyprfiles.HyprFiles.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "hyprfiles"
+summary = "Native GTK4 file manager with dual panes, live folders and Undo/Redo"
+license = "GPL-3.0-or-later"
+url = "https://github.com/APOLLINAIRE225/hyprfiles"
+group = "Applications/System"
+auto-req = "disabled"
+assets = [
+  { source = "../../target/release/hyprfiles", dest = "/usr/bin/hyprfiles", mode = "755" },
+  { source = "../../data/io.github.hyprfiles.HyprFiles.desktop", dest = "/usr/share/applications/io.github.hyprfiles.HyprFiles.desktop", mode = "644" },
+  { source = "../../data/io.github.hyprfiles.HyprFiles.metainfo.xml", dest = "/usr/share/metainfo/io.github.hyprfiles.HyprFiles.metainfo.xml", mode = "644" },
+  { source = "../../data/io.github.hyprfiles.HyprFiles.svg", dest = "/usr/share/icons/hicolor/scalable/apps/io.github.hyprfiles.HyprFiles.svg", mode = "644" },
+  { source = "../../LICENSE", dest = "/usr/share/licenses/hyprfiles/LICENSE", mode = "644" },
+]
+[package.metadata.generate-rpm.requires]
+"gtk4" = "*"
+"glib2" = "*"
+"gdk-pixbuf2" = "*"
+"mpv-libs" = "*"
+"hicolor-icon-theme" = "*"
+"shared-mime-info" = "*"

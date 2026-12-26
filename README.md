@@ -201,11 +201,23 @@ make install                 # installs to /usr/local
 sudo make install PREFIX=/usr
 ```
 
-For packagers there are templates in `packaging/`:
+For packagers there are templates and cargo metadata:
 
-- `packaging/arch/PKGBUILD` — Arch Linux
-- `packaging/debian/` — `control`, `rules`, `changelog`, `copyright`, `source/format`
-- `packaging/fedora/hyprfiles.spec` — Fedora RPM spec
+- `packaging/arch/PKGBUILD` — Arch Linux (`cd packaging/arch && makepkg -si`)
+- `packaging/debian/` — `control`, `rules`, `changelog`, `copyright`,
+  `source/format` for `dpkg-buildpackage`; a prebuilt `.deb` can also be
+  produced with `cargo build --release --locked` followed by
+  `cargo deb -p hyprfiles-app --no-dbgsym` (uses `[package.metadata.deb]` in
+  `crates/hyprfiles-app/Cargo.toml`)
+- `packaging/fedora/hyprfiles.spec` — Fedora RPM spec; a binary `.rpm` can
+  also be produced with `cargo build --release --locked` followed by
+  `(cd crates/hyprfiles-app && cargo generate-rpm)` (uses
+  `[package.metadata.generate-rpm]` and explicit Fedora runtime dependencies)
+
+Release artifacts (`.deb`, `.rpm`, Arch `.pkg.tar.zst` and source tarball with
+SHA-256 checksums) are attached to GitHub Releases. Package metadata declares
+GTK4, GIO, GdkPixbuf, libmpv, EGL and XZ runtime dependencies, installs the
+desktop entry, AppStream metadata, scalable icon and license under `/usr`.
 
 Desktop integration files live in `data/`:
 

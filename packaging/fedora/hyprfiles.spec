@@ -1,9 +1,9 @@
 Name:           hyprfiles
-Version:        0.1.0
+Version:        0.2.0
 Release:        1%{?dist}
-Summary:        Native GTK4 file manager with dual panes and background transfers
+Summary:        Native GTK4 file manager with dual panes, live folders and Undo/Redo
 License:        GPL-3.0-or-later
-URL:            https://github.com/hyprfiles/hyprfiles
+URL:            https://github.com/APOLLINAIRE225/hyprfiles
 Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 
 BuildRequires:  rustc >= 1.93
@@ -28,7 +28,9 @@ Suggests:       unzip
 %description
 HyprFiles is a keyboard-friendly file manager written in Rust with GTK4 and
 GIO. It follows the desktop GTK and icon themes and offers grid, list, compact
-and dual-pane views, tabs, bookmarks, editable locations and trash.
+and dual-pane views, tabs, bookmarks, editable locations and trash. Displayed
+folders are watched with GIO monitors and common file operations support
+Undo/Redo.
 
 It provides a background transfer queue with pause/resume and conflict
 resolution, instant in-folder filtering and recursive search (name, regex,
@@ -67,5 +69,8 @@ appstream-util validate-relax --nonet \
 %{_datadir}/icons/hicolor/scalable/apps/io.github.hyprfiles.HyprFiles.svg
 
 %changelog
+* Sat Dec 26 2026 HyprFiles Contributors <hyprfiles@users.noreply.github.com> - 0.2.0-1
+- Live GIO directory monitoring and Undo/Redo stack
+
 * Fri Dec 25 2026 HyprFiles Contributors <hyprfiles@users.noreply.github.com> - 0.1.0-1
 - Initial package

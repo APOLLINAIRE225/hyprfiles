@@ -15,6 +15,7 @@ results and known limitations for HyprFiles.
 | 5 | Archives, checksums, compare, duplicates, permissions, bulk rename, palette | Complete |
 | 6 | Devices, remotes, plugins, settings UI, polish, accessibility shortcuts | Complete |
 | 7 | Docs, desktop integration, packaging metadata, verification | Complete (see caveats below) |
+| 8 | Live directory monitoring, Undo/Redo, package builds and release validation | Complete |
 
 ### What was built
 
@@ -68,8 +69,12 @@ results and known limitations for HyprFiles.
   hashing, duplicates, archives, permission changes and index building run off
   the GTK main loop; UI updates arrive as `AppMsg` values with generation
   counters/cancellation tokens to ignore stale results.
-- **Desktop files**: desktop entry, AppStream metadata, scalable SVG icon,
-  Makefile install, Arch PKGBUILD, Debian packaging metadata and Fedora spec.
+- **Desktop files and packaging**: desktop entry, AppStream metadata,
+  scalable SVG icon, Makefile install, Arch PKGBUILD, Debian packaging
+  metadata, Fedora spec, `cargo-deb` metadata and `cargo-generate-rpm`
+  metadata with explicit runtime dependencies.
+- **0.2.0 packages built**: Debian `.deb`, Fedora-compatible `.rpm`, Arch
+  `.pkg.tar.zst` (plus debug symbols package) and a source release tarball.
 
 ## Engineering decisions
 
@@ -120,10 +125,13 @@ libadwaita/poppler-glib/vte/gtk-sourceview not installed.
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | Pass (0 warnings) |
 | `cargo test --workspace --all-targets --locked` | Pass — 22 test binaries, **142 passed**, 0 failed (gated trash tests are no-ops without the opt-in env var) |
 | `HYPRFILES_TEST_TRASH=1 cargo test -p hyprfiles-filesystem --test fs_ops --locked` | Pass — 10 passed, including real trash + restore round-trip; trash left clean |
-| `cargo build --workspace --release --locked` | Pass — `target/release/hyprfiles` ≈ 8.7 MB |
+| `cargo build --workspace --release --locked` | Pass — `target/release/hyprfiles` ≈ 8.6 MiB; `--version` prints `hyprfiles 0.2.0` |
 | `desktop-file-validate data/io.github.hyprfiles.HyprFiles.desktop` | Pass (no warnings/hints after removing a duplicate main category) |
 | XML parse of metainfo + SVG | Pass |
-| `make install DESTDIR=/tmp/opencode/install` | Pass — installed binary, desktop entry, metainfo, icon and license; `--version` prints `hyprfiles 0.1.0`; release binary launched under Wayland with isolated config/cache and ran until timeout with only the startup info log |
+| `make install DESTDIR=/tmp/opencode/install` | Pass — installed binary, desktop entry, metainfo, icon and license; `--version` prints `hyprfiles 0.2.0`; release binary launched under Wayland with isolated config/cache and ran until timeout with only the startup info log |
+| `cargo deb --no-dbgsym -p hyprfiles-app` | Pass — `hyprfiles_0.2.0-1_amd64.deb` (2.4 MB); control lists explicit Debian runtime `Depends` (GTK4, GIO/Glib with t64 alternative, GdkPixbuf, libmpv2, EGL, XZ, libgcc-s1, libc6, shared-mime-info, hicolor-icon-theme); extracted binary prints `hyprfiles 0.2.0` |
+| `(cd crates/hyprfiles-app && cargo generate-rpm)` | Pass — `hyprfiles-0.2.0-1.x86_64.rpm` (2.7 MB); `rpm -qpi/-qpR/-qpl` verified explicit Fedora-style Requires (`gtk4`, `glib2`, `gdk-pixbuf2`, `mpv-libs`, `shared-mime-info`, `hicolor-icon-theme`), license and desktop integration files |
+| `makepkg` in `packaging/arch` | Pass — clean release build + full `check()` suite (22 binaries, 142 passed) produced `hyprfiles-0.2.0-1-x86_64.pkg.tar.zst` and `hyprfiles-debug-0.2.0-1-x86_64.pkg.tar.zst`; inspected `.PKGINFO`, payload and extracted `hyprfiles --version` (`0.2.0`). `options=('!lto')` avoids GCC LTO bitcode from bundled C crates failing with rust-lld while Rust thin LTO remains enabled |
 
 ### Transfer concurrency regression found during verification
 

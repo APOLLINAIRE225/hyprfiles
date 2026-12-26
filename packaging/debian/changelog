@@ -1,3 +1,11 @@
+hyprfiles (0.2.0) unstable; urgency=medium
+
+  * Live GIO directory monitoring with debounced soft refresh preserving
+    selection and scroll position.
+  * Undo/Redo stack for create, rename, duplicate, transfers and Trash.
+
+ -- HyprFiles Contributors <hyprfiles@users.noreply.github.com>  Sat, 26 Dec 2026 12:00:00 +0000
+
 hyprfiles (0.1.0) unstable; urgency=medium
 
   * Initial release.

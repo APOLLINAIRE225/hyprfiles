@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: HyprFiles
 Upstream-Contact: HyprFiles Contributors <hyprfiles@users.noreply.github.com>
-Source: https://github.com/hyprfiles/hyprfiles
+Source: https://github.com/APOLLINAIRE225/hyprfiles
 
 Files: *
 Copyright: 2026 HyprFiles Contributors

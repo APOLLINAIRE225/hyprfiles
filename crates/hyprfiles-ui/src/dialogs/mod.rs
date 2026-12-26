@@ -267,7 +267,7 @@ pub fn show_about(parent: &gtk::ApplicationWindow, theme_icon: Option<&std::path
         about.set_logo_icon_name(Some("system-file-manager"));
     }
     about.set_license_type(gtk::License::Gpl30);
-    about.set_website(Some("https://github.com/hyprfiles/hyprfiles"));
+    about.set_website(Some("https://github.com/APOLLINAIRE225/hyprfiles"));
     about.set_website_label("HyprFiles on GitHub");
     about.present();
 }

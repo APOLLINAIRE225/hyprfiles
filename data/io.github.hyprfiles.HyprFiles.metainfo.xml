@@ -4,7 +4,7 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <name>HyprFiles</name>
-  <summary>Native GTK4 file manager with dual panes and background transfers</summary>
+  <summary>Native GTK4 file manager with dual panes, live folders and Undo/Redo</summary>
   <description>
     <p>
       HyprFiles is a keyboard-friendly file manager written in Rust with GTK4 and GIO.
@@ -14,6 +14,7 @@
     <ul>
       <li>Grid, list, compact and dual-pane views with tabs, history, bookmarks and editable locations</li>
       <li>Background copy and move queue with progress, speed, ETA, pause/resume, cancellation and conflict handling</li>
+      <li>Live folder monitoring via GIO directory monitors with debounced soft refresh preserving selection and scroll position, plus Undo/Redo for common file operations</li>
       <li>Instant in-folder filtering and recursive search by name, regular expression, extension, kind, MIME type, size and date</li>
       <li>Lazy previews for images, text, PDFs, audio/video metadata, archives and folders, without executing files</li>
       <li>Safe archive extraction and creation for ZIP, TAR, TAR.GZ, TAR.XZ and 7Z</li>
@@ -31,9 +32,14 @@
     <control>keyboard</control>
   </supports>
   <content_rating type="oars-1.1"/>
-  <url type="homepage">https://github.com/hyprfiles/hyprfiles</url>
+  <url type="homepage">https://github.com/APOLLINAIRE225/hyprfiles</url>
   <developer_name>HyprFiles Contributors</developer_name>
   <releases>
+    <release version="0.2.0" date="2026-12-26">
+      <description>
+        <p>Live GIO directory monitoring with debounced soft refresh that preserves selection and scroll position, plus Undo/Redo for create, rename, duplicate, transfers and Trash/restore operations.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-25">
       <description>
         <p>Initial release of HyprFiles.</p>
