@@ -73,8 +73,10 @@ results and known limitations for HyprFiles.
   scalable SVG icon, Makefile install, Arch PKGBUILD, Debian packaging
   metadata, Fedora spec, `cargo-deb` metadata and `cargo-generate-rpm`
   metadata with explicit runtime dependencies.
-- **0.2.0 packages built**: Debian `.deb`, Fedora-compatible `.rpm`, Arch
-  `.pkg.tar.zst` (plus debug symbols package) and a source release tarball.
+- **0.2.0 packages built**: Debian amd64 `.deb`, arm64 `.deb`,
+  Fedora-compatible x86_64 `.rpm`, Arch x86_64 and Arch Linux ARM aarch64
+  `.pkg.tar.zst` (plus x86_64 debug symbols package) and a source release
+  tarball.
 
 ## Engineering decisions
 
@@ -132,6 +134,9 @@ libadwaita/poppler-glib/vte/gtk-sourceview not installed.
 | `cargo deb --no-dbgsym -p hyprfiles-app` | Pass — `hyprfiles_0.2.0-1_amd64.deb` (2.4 MB); control lists explicit Debian runtime `Depends` (GTK4, GIO/Glib with t64 alternative, GdkPixbuf, libmpv2, EGL, XZ, libgcc-s1, libc6, shared-mime-info, hicolor-icon-theme); extracted binary prints `hyprfiles 0.2.0` |
 | `(cd crates/hyprfiles-app && cargo generate-rpm)` | Pass — `hyprfiles-0.2.0-1.x86_64.rpm` (2.7 MB); `rpm -qpi/-qpR/-qpl` verified explicit Fedora-style Requires (`gtk4`, `glib2`, `gdk-pixbuf2`, `mpv-libs`, `shared-mime-info`, `hicolor-icon-theme`), license and desktop integration files |
 | `makepkg` in `packaging/arch` | Pass — clean release build + full `check()` suite (22 binaries, 142 passed) produced `hyprfiles-0.2.0-1-x86_64.pkg.tar.zst` and `hyprfiles-debug-0.2.0-1-x86_64.pkg.tar.zst`; inspected `.PKGINFO`, payload and extracted `hyprfiles --version` (`0.2.0`). `options=('!lto')` avoids GCC LTO bitcode from bundled C crates failing with rust-lld while Rust thin LTO remains enabled |
+| `cargo build --release --locked --target aarch64-unknown-linux-gnu` | Pass — cross-compiled with clang 23/lld against an Arch Linux ARM aarch64 sysroot (GTK 4.24.2, GIO 2.90.3, libmpv 2.6.0); `hyprfiles --version` prints `0.2.0` under `qemu-aarch64 -L sysroot` |
+| aarch64 test suites under `qemu-aarch64` | Pass — `hyprfiles-filesystem` `undo_ops` 3 tests, `fs_ops` 10 tests and `hyprfiles-transfers` `transfer_ops` 8 tests passed; GUI launch under qemu-user is not representative and was not used as Android validation |
+| ARM packages | Pass — `hyprfiles_0.2.0-1_arm64.deb` (`Architecture: arm64`, explicit Debian runtime deps, extracted binary runs under qemu) and `hyprfiles-0.2.0-1-aarch64.pkg.tar.zst` (Arch Linux ARM metadata/payload, `arch = aarch64`, explicit Arch deps, extracted binary runs under qemu); attached with updated `SHA256SUMS` to release `v0.2.0` |
 
 ### Transfer concurrency regression found during verification
 

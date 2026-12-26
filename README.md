@@ -214,10 +214,24 @@ For packagers there are templates and cargo metadata:
   `(cd crates/hyprfiles-app && cargo generate-rpm)` (uses
   `[package.metadata.generate-rpm]` and explicit Fedora runtime dependencies)
 
-Release artifacts (`.deb`, `.rpm`, Arch `.pkg.tar.zst` and source tarball with
-SHA-256 checksums) are attached to GitHub Releases. Package metadata declares
-GTK4, GIO, GdkPixbuf, libmpv, EGL and XZ runtime dependencies, installs the
-desktop entry, AppStream metadata, scalable icon and license under `/usr`.
+Release artifacts (x86_64 `.deb`, `.rpm`, Arch `.pkg.tar.zst`, aarch64/arm64
+`.deb` and Arch `.pkg.tar.zst`, source tarball and SHA-256 checksums) are
+attached to GitHub Releases. Package metadata declares GTK4, GIO, GdkPixbuf,
+libmpv, EGL and XZ runtime dependencies and installs the desktop entry,
+AppStream metadata, scalable icon and license under `/usr`.
+
+### Android Linux / ARM64
+
+HyprFiles is a native GTK4 desktop application, not an Android APK. On Android
+it can run inside a glibc Linux environment such as Termux with `proot-distro`
+(Arch Linux ARM or Ubuntu/Debian arm64) plus an X11/Wayland display like
+Termux:X11, installing `hyprfiles-0.2.0-1-aarch64.pkg.tar.zst` (Arch Linux ARM)
+or `hyprfiles_0.2.0-1_arm64.deb` (Debian/Ubuntu arm64) inside that Linux root.
+Native Termux/bionic is not supported because GTK4, GLib/GIO and libmpv are
+glibc desktop libraries. The Arch PKGBUILD declares both `x86_64` and `aarch64`
+and builds natively on Arch Linux ARM; the Debian metadata and `cargo-deb`
+configuration support arm64 (`cargo deb --target aarch64-unknown-linux-gnu -p
+hyprfiles-app --no-dbgsym`).
 
 Desktop integration files live in `data/`:
 
