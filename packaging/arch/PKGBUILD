@@ -26,7 +26,7 @@ optdepends=(
   'kitty: default terminal when $TERMINAL is unset'
 )
 source=("$pkgname-$pkgver.tar.gz::https://github.com/APOLLINAIRE225/hyprfiles/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('b7d308ebf96625bfad0b949c85e0deb36e581e3e2a7230cdddf5faecb4c4d0e8')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
