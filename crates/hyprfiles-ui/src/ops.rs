@@ -42,6 +42,81 @@ pub fn start_task<F>(
         .ok();
 }
 
+/// Run an undoable file operation on a worker thread and report back an
+/// optional undo entry even when only some selected items succeeded.
+pub fn start_undoable_task<F>(
+    model: &mut AppModel,
+    label: impl Into<String>,
+    sender: &ComponentSender<AppModel>,
+    refresh: bool,
+    work: F,
+) where
+    F: FnOnce(&AtomicBool) -> (bool, String, Option<hyprfiles_filesystem::UndoEntry>)
+        + Send
+        + 'static,
+{
+    let (id, cancel) = model.start_busy(label);
+    let sender = sender.clone();
+    std::thread::Builder::new()
+        .name(format!("hyprfiles-undoable-{id}"))
+        .spawn(move || {
+            let (ok, message, entry) = work(cancel.as_ref());
+            sender.input(AppMsg::UndoableOpDone {
+                id,
+                ok,
+                message,
+                refresh,
+                entry,
+            });
+        })
+        .ok();
+}
+
+/// Soft-refresh a directory listing in place (used by live monitors): the
+/// current entries remain visible until the new listing arrives and selection
+/// is preserved by the model.
+pub fn refresh_pane_in_place(
+    model: &mut AppModel,
+    tab_id: u64,
+    pane: PaneId,
+    location: Location,
+    sender: &ComponentSender<AppModel>,
+) {
+    let Some(index) = model.tab_index_by_id(tab_id) else {
+        return;
+    };
+    let state = model.tabs[index].pane_mut(pane);
+    state.list_generation = state.list_generation.wrapping_add(1);
+    let generation = state.list_generation;
+    state.loading = true;
+    let uri = location.uri().to_string();
+    let sender = sender.clone();
+    std::thread::Builder::new()
+        .name(format!("hyprfiles-watch-list-{tab_id}-{}", pane.index()))
+        .spawn(move || {
+            let result = hyprfiles_filesystem::list_directory(&location, true, None)
+                .map_err(|err| err.to_string());
+            sender.input(AppMsg::ListingRefreshed {
+                tab_id,
+                pane,
+                generation,
+                location: location.clone(),
+                result,
+            });
+            if let Some((used, total)) = hyprfiles_devices::usage_summary(&uri) {
+                sender.input(AppMsg::UsageReady {
+                    uri,
+                    text: format!(
+                        "{} free of {}",
+                        format_size(total.saturating_sub(used)),
+                        format_size(total)
+                    ),
+                });
+            }
+        })
+        .ok();
+}
+
 /// Start loading a directory listing plus its filesystem usage summary.
 pub fn load_pane(
     model: &mut AppModel,
@@ -485,29 +560,46 @@ pub fn start_bulk_rename(
     sender: &ComponentSender<AppModel>,
 ) {
     let label = format!("Renaming {} items", pairs.len());
-    let sender_clone = sender.clone();
     let _ = refresh_uri;
-    start_task(model, label, sender, true, move |_cancel| {
+    start_undoable_task(model, label, sender, true, move |_cancel| {
         let total = pairs.len();
+        let mut renamed_pairs = Vec::new();
         let mut errors = Vec::new();
         for (old, new) in &pairs {
             let Some(name) = new.file_name().and_then(|n| n.to_str()) else {
                 errors.push(format!("invalid target name for {}", old.display()));
                 continue;
             };
-            if let Err(err) = hyprfiles_filesystem::rename(&Location::from_path(old), name) {
-                errors.push(format!("{} → {}: {err}", file_label(old), file_label(new)));
+            match hyprfiles_filesystem::rename(&Location::from_path(old), name) {
+                Ok(location) => renamed_pairs.push(hyprfiles_filesystem::FilePair {
+                    from: Location::from_path(old),
+                    to: location,
+                }),
+                Err(err) => {
+                    errors.push(format!("{} → {}: {err}", file_label(old), file_label(new)))
+                }
             }
         }
-        let _ = &sender_clone;
+        let entry = (!renamed_pairs.is_empty()).then(|| {
+            hyprfiles_filesystem::UndoEntry::new(
+                format!("Bulk rename {} item(s)", renamed_pairs.len()),
+                hyprfiles_filesystem::UndoAction::Rename {
+                    pairs: renamed_pairs,
+                },
+            )
+        });
         if errors.is_empty() {
-            Ok(format!("Renamed {total} items"))
+            (true, format!("Renamed {total} items"), entry)
         } else {
-            Err(format!(
-                "Renamed {} of {total} items:\n{}",
-                total - errors.len(),
-                errors.join("\n")
-            ))
+            (
+                false,
+                format!(
+                    "Renamed {} of {total} items:\n{}",
+                    total - errors.len(),
+                    errors.join("\n")
+                ),
+                entry,
+            )
         }
     });
 }

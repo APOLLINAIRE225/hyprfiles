@@ -60,6 +60,20 @@ pub enum AppMsg {
         uri: String,
         text: String,
     },
+    /// A GIO monitor reported a change in a displayed directory.
+    DirectoryEvent {
+        uri: String,
+    },
+    /// Debounced monitor events are ready to be applied.
+    DirtyDirectoriesReady,
+    /// Soft refresh result that preserves selection and scroll.
+    ListingRefreshed {
+        tab_id: u64,
+        pane: PaneId,
+        generation: u64,
+        location: Location,
+        result: Result<Vec<FileEntry>, String>,
+    },
 
     // ---- Selection ----
     SelectionChanged {
@@ -131,6 +145,22 @@ pub enum AppMsg {
         ok: bool,
         message: String,
         refresh: bool,
+    },
+    /// Completion of a file operation that may be recorded for undo.
+    UndoableOpDone {
+        id: u64,
+        ok: bool,
+        message: String,
+        refresh: bool,
+        entry: Option<hyprfiles_filesystem::UndoEntry>,
+    },
+    Undo,
+    Redo,
+    UndoRedoDone {
+        id: u64,
+        was_undo: bool,
+        entry: hyprfiles_filesystem::UndoEntry,
+        result: Result<String, String>,
     },
 
     // ---- Transfers ----
@@ -245,7 +275,7 @@ pub enum AppMsg {
         refresh_uri: String,
     },
     RestoreTrash {
-        location: Location,
+        locations: Vec<Location>,
         refresh_uri: String,
     },
     OpenContaining {

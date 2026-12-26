@@ -43,6 +43,16 @@ pub const COMMANDS: &[Command] = &[
         description: "Create an empty file",
     },
     Command {
+        action: "win.undo",
+        label: "Undo",
+        description: "Undo the last reversible file operation",
+    },
+    Command {
+        action: "win.redo",
+        label: "Redo",
+        description: "Redo the last undone file operation",
+    },
+    Command {
         action: "win.open",
         label: "Open",
         description: "Open the selected items",

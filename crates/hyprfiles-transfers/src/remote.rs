@@ -7,7 +7,8 @@ use crate::control::{ConflictDecision, JobControl};
 use crate::engine::EngineInner;
 use crate::local::Totals;
 use crate::{
-    ItemError, TransferEvent, TransferKind, TransferOptions, TransferReport, TransferRequest,
+    ItemError, TransferEvent, TransferItem, TransferKind, TransferOptions, TransferReport,
+    TransferRequest,
 };
 use gio::prelude::*;
 use std::time::Instant;
@@ -113,6 +114,7 @@ pub(crate) fn execute(
             done_items += 1;
             continue;
         }
+        let created_new_destination = !overwrite && !file_exists(&dest);
         let mut flags = gio::FileCopyFlags::NOFOLLOW_SYMLINKS | gio::FileCopyFlags::ALL_METADATA;
         if overwrite {
             flags |= gio::FileCopyFlags::OVERWRITE;
@@ -158,6 +160,12 @@ pub(crate) fn execute(
             Ok(()) => {
                 done_items += 1;
                 done_bytes += size;
+                if created_new_destination {
+                    report.completed.push(TransferItem {
+                        source: source_loc.clone(),
+                        destination: hyprfiles_core::Location::from_uri(dest.uri().as_str()),
+                    });
+                }
                 emit(TransferEvent::Progress {
                     job_id,
                     done_bytes,

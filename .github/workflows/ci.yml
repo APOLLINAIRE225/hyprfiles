@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm base-devel rust cargo gtk4 glib2 gdk-pixbuf2 mpv ffmpeg desktop-file-utils
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --all-targets --locked
+      - name: Release build
+        run: cargo build --workspace --release --locked
+      - name: Desktop entry validation
+        run: desktop-file-validate data/io.github.hyprfiles.HyprFiles.desktop

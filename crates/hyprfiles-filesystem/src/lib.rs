@@ -8,6 +8,7 @@
 pub mod listing;
 pub mod names;
 pub mod operations;
+pub mod undo;
 
 pub use listing::{
     OpenOutcome, directory_size, is_directory, list_directory, open_entry, query_entry,
@@ -17,6 +18,7 @@ pub use operations::{
     create_directory, create_file, create_symlink, delete_permanently, duplicate, exists, rename,
     restore_from_trash, trash, unique_location,
 };
+pub use undo::{CreatedEntry, FilePair, TrashPair, UndoAction, UndoEntry, trash_with_record};
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

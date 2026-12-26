@@ -39,6 +39,11 @@ pub fn sync_pane(
     };
     let sig_changed = ws.view_signature.borrow().as_ref() != Some(&sig);
     let rebuild_view = sig_changed || ws.scroller.child().is_none();
+    // Preserve the scroll offset across soft listing refreshes and live
+    // directory monitor updates (same tab, existing content).
+    let preserved_scroll =
+        (content_changed && !tab_changed && ws.last_content_rev.get() != u64::MAX)
+            .then(|| ws.scroller.vadjustment().value());
 
     if content_changed {
         ws.store.remove_all();
@@ -70,6 +75,13 @@ pub fn sync_pane(
 
     if content_changed || rebuild_view || ws.last_selection_rev.get() != state.selection_rev {
         apply_selection(ws, state, &entries);
+    }
+    if let Some(value) = preserved_scroll {
+        let adjustment = ws.scroller.vadjustment();
+        gtk::glib::idle_add_local_once(move || {
+            let max = (adjustment.upper() - adjustment.page_size()).max(adjustment.lower());
+            adjustment.set_value(value.clamp(adjustment.lower(), max));
+        });
     }
 
     let searching = state.search.active && state.search.recursive && state.search.searching;

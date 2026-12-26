@@ -372,12 +372,10 @@ pub fn handle_action(action: &str, model: &mut AppModel, sender: &ComponentSende
                 return;
             }
             let uri = refresh_uri(model);
-            for entry in entries {
-                sender.input(AppMsg::RestoreTrash {
-                    location: entry.location,
-                    refresh_uri: uri.clone(),
-                });
-            }
+            sender.input(AppMsg::RestoreTrash {
+                locations: entries.into_iter().map(|entry| entry.location).collect(),
+                refresh_uri: uri,
+            });
         }
         "win.extract-here" => extract_here(model, sender),
         "win.extract-to" => {
@@ -469,6 +467,8 @@ pub fn handle_action(action: &str, model: &mut AppModel, sender: &ComponentSende
             }
         }
         "win.location" => sender.input(AppMsg::BeginEditLocation),
+        "win.undo" => sender.input(AppMsg::Undo),
+        "win.redo" => sender.input(AppMsg::Redo),
         "win.refresh" => sender.input(AppMsg::Refresh),
         "win.back" => sender.input(AppMsg::Back),
         "win.forward" => sender.input(AppMsg::Forward),

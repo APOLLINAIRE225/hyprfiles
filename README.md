@@ -77,11 +77,20 @@ and background worker is wired to real filesystem or GIO operations.
   and Dual Pane with independent panes and a visible active-pane outline.
   Video thumbnails are decoded from a real frame with `ffmpeg` and cached
   like image thumbnails.
-- **Navigation** — Multiple tabs, back/forward history, up/home, breadcrumbs,
-  editable location bar (`Ctrl+L`, accepts paths, `~`, relative names and
-  URIs), sidebar places, bookmarks, `trash:///` and `recent:///`, hidden-file
-  toggle, per-directory view/sort/hidden preferences, keyboard navigation,
-  drag-and-drop, multiple windows and an internal command palette.
+- **Navigation & live folders** — Multiple tabs, back/forward history,
+  up/home, breadcrumbs, editable location bar (`Ctrl+L`, accepts paths, `~`,
+  relative names and URIs), sidebar places, bookmarks, `trash:///` and
+  `recent:///`, hidden-file toggle, per-directory view/sort/hidden
+  preferences, keyboard navigation, drag-and-drop, multiple windows and an
+  internal command palette. Displayed folders are watched with GIO
+  `GFileMonitor`; external creations, deletions and renames refresh the view
+  automatically (debounced) while preserving selection and scroll position.
+- **Undo / Redo** — Reversible stack for create file/folder/symlink, rename,
+  bulk rename, duplicate, copy/move transfers and Trash restore, available via
+  `Ctrl+Z` / `Ctrl+Shift+Z`, the Edit menu and command palette, with a status
+  bar indicator of the next undo step. Redo history is discarded on a new
+  operation; permanent deletion, permission/archive changes and transfers that
+  replaced or merged an existing destination are intentionally not undoable.
 - **File management** — Open with the desktop default application (never
   executes files directly), create files and folders, copy, cut, paste, move,
   rename, bulk rename with live preview and conflict detection, duplicate,
@@ -299,7 +308,19 @@ These are deliberate boundaries of the 0.1 release, not hidden failures:
   `pdftoppm`); without them the inspector shows a clear "unavailable" message.
 - **Trash browsing** depends on the GIO/GVFS trash backend. Moving files on
   system-internal mounts (for example `/tmp` tmpfs) to Trash is refused by GIO;
-  HyprFiles surfaces that error and leaves the file untouched.
+  HyprFiles surfaces that error and leaves the file untouched. Trash undo
+  records depend on the same backend exposing trash metadata (`trash:///`).
+- **Live monitoring** uses GIO directory monitors (`GFileMonitor`) with a
+  250 ms debounce. Unsupported schemes (for example `recent:///` in some
+  backends, or remote mounts without monitor support) silently fall back to
+  manual refresh (`F5`). External changes never clear the selection except
+  when selected items disappear.
+- **Undo scope**: create file/folder/symlink, rename/bulk rename, duplicate,
+  copy/move transfers that created a new destination, and Trash/restore are
+  reversible. Permanent deletion, permission changes, archive
+  extraction/compression, external changes and transfers that replaced or
+  merged an existing destination are not recorded; undoing a newly created
+  folder refuses to delete it if it has become non-empty.
 - **Accent colour via the XDG portal**: when a desktop exposes an accent colour,
   HyprFiles applies that exact colour to its semantic custom states, file
   selection, the widgets covered by the active desktop-palette bridge and the

@@ -25,6 +25,7 @@ mod transfers_ui;
 mod util;
 mod view_sync;
 mod views;
+mod watcher;
 mod widgets;
 
 pub use app::AppInit;

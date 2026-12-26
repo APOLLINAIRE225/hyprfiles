@@ -16,7 +16,7 @@ use hyprfiles_transfers::{
     TransferReport,
 };
 use std::cell::Cell;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -637,6 +637,14 @@ pub struct AppModel {
     pub thumb_rev: u64,
     pub focus_rev: u64,
     pub pending_select: Option<Location>,
+    /// GIO monitors for the directories currently shown in any pane.
+    pub directory_watchers: crate::watcher::DirectoryWatchers,
+    pub pending_directory_events: BTreeSet<String>,
+    pub directory_refresh_timer: Option<gtk::glib::SourceId>,
+    /// Reversible file operations, most recent last.
+    pub undo_stack: Vec<hyprfiles_filesystem::UndoEntry>,
+    pub redo_stack: Vec<hyprfiles_filesystem::UndoEntry>,
+    pub undo_in_progress: bool,
     pub last_synced_tab: Cell<u64>,
     pub search_ignore: Cell<bool>,
     pub dialog_open: Cell<bool>,
@@ -1018,6 +1026,24 @@ impl AppModel {
                 self.status = summary;
                 self.pending_conflicts.retain(|item| item.job_id != job_id);
                 self.bump_transfers();
+                if !report.completed.is_empty() {
+                    let pairs: Vec<hyprfiles_filesystem::FilePair> = report
+                        .completed
+                        .iter()
+                        .map(|item| hyprfiles_filesystem::FilePair {
+                            from: item.source.clone(),
+                            to: item.destination.clone(),
+                        })
+                        .collect();
+                    let action = match report.kind {
+                        TransferKind::Copy => hyprfiles_filesystem::UndoAction::Copy { pairs },
+                        TransferKind::Move => hyprfiles_filesystem::UndoAction::Move { pairs },
+                    };
+                    self.record_undo(hyprfiles_filesystem::UndoEntry::new(
+                        description.clone(),
+                        action,
+                    ));
+                }
                 // Transfers can change the destination (and, for moves, the
                 // source) listings of any open pane.
                 if report.items_done > 0 || report.success {
@@ -1073,6 +1099,69 @@ impl AppModel {
             .collect();
         for (tab_id, pane, loc) in targets {
             crate::ops::load_pane(self, tab_id, pane, loc, sender);
+        }
+    }
+
+    /// Synchronize GIO directory monitors with the locations of all open panes.
+    pub fn sync_directory_watches(&mut self, sender: &relm4::ComponentSender<Self>) {
+        let mut desired = BTreeSet::new();
+        for tab in &self.tabs {
+            for pane in PaneId::ALL {
+                let location = &tab.pane(pane).location;
+                if !location.is_recent() {
+                    desired.insert(location.uri().to_string());
+                }
+            }
+        }
+        self.directory_watchers.sync(&desired, sender);
+    }
+
+    /// Soft-refresh panes whose monitored directory changed, preserving
+    /// selection and scroll position.
+    pub fn refresh_watched_directories(
+        &mut self,
+        dirty: &BTreeSet<String>,
+        sender: &relm4::ComponentSender<Self>,
+    ) {
+        let targets: Vec<(u64, PaneId, Location)> = self
+            .tabs
+            .iter()
+            .flat_map(|tab| {
+                PaneId::ALL.into_iter().filter_map(move |pane| {
+                    let state = tab.pane(pane);
+                    dirty
+                        .contains(state.location.uri())
+                        .then(|| (tab.id, pane, state.location.clone()))
+                })
+            })
+            .collect();
+        for (tab_id, pane, location) in targets {
+            crate::ops::refresh_pane_in_place(self, tab_id, pane, location, sender);
+        }
+    }
+
+    /// Record a new reversible operation, discarding any redo history.
+    pub fn record_undo(&mut self, entry: hyprfiles_filesystem::UndoEntry) {
+        self.undo_stack.push(entry);
+        if self.undo_stack.len() > 100 {
+            self.undo_stack.remove(0);
+        }
+        self.redo_stack.clear();
+    }
+
+    /// Move an entry onto the redo stack without clearing it.
+    pub fn push_redo(&mut self, entry: hyprfiles_filesystem::UndoEntry) {
+        self.redo_stack.push(entry);
+        if self.redo_stack.len() > 100 {
+            self.redo_stack.remove(0);
+        }
+    }
+
+    /// Restore an entry to the undo stack after a successful redo.
+    pub fn push_undo_preserving_redo(&mut self, entry: hyprfiles_filesystem::UndoEntry) {
+        self.undo_stack.push(entry);
+        if self.undo_stack.len() > 100 {
+            self.undo_stack.remove(0);
         }
     }
 }

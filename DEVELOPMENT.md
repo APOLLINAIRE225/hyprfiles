@@ -54,6 +54,13 @@ results and known limitations for HyprFiles.
   in the preview inspector and in a resizable player window opened by
   Enter/double-click/Open, with play/pause, replay, seek, time and volume
   controls and cleanup on close or selection change.
+- **Live folders and Undo/Redo**: `watcher.rs` keeps GIO monitors for displayed
+  folders, coalesces events with a 250 ms debounce and softly refreshes panes
+  while preserving selection and scroll; `hyprfiles-filesystem::undo` provides
+  reversible create/rename/copy/move/trash/restore actions with UI stacks,
+  `Ctrl+Z`/`Ctrl+Shift+Z`, Edit menu/palette entries and a status-bar undo
+  indicator. Transfer reports include safe completed destination pairs for
+  undo; replaced/merged destinations are intentionally not recorded.
 - **Real operations everywhere**: every menu item, toolbar button, context menu
   entry, dialog and keyboard shortcut is wired. There are no demo files,
   hardcoded fake listings or dead placeholder controls.
@@ -111,7 +118,7 @@ libadwaita/poppler-glib/vte/gtk-sourceview not installed.
 | --- | --- |
 | `cargo fmt --all -- --check` | Pass |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | Pass (0 warnings) |
-| `cargo test --workspace --all-targets --locked` | Pass — 21 test binaries, **139 passed**, 0 failed (two trash tests are no-ops without the opt-in env var) |
+| `cargo test --workspace --all-targets --locked` | Pass — 22 test binaries, **142 passed**, 0 failed (gated trash tests are no-ops without the opt-in env var) |
 | `HYPRFILES_TEST_TRASH=1 cargo test -p hyprfiles-filesystem --test fs_ops --locked` | Pass — 10 passed, including real trash + restore round-trip; trash left clean |
 | `cargo build --workspace --release --locked` | Pass — `target/release/hyprfiles` ≈ 8.7 MB |
 | `desktop-file-validate data/io.github.hyprfiles.HyprFiles.desktop` | Pass (no warnings/hints after removing a duplicate main category) |
@@ -195,6 +202,13 @@ was modified, plus temporary test folders. Verified flows:
 - First launch, window layout, sidebar places, status bar usage/free space,
   sidebar bookmark creation/removal, per-directory view/hidden preferences
   persisted to TOML.
+- Live folder monitoring: external file creation/deletion in the displayed
+  folder refreshed the grid automatically after the debounce; selection of a
+  surviving item was preserved while the external change appeared.
+- Undo/Redo: creating a folder via the dialog, `Ctrl+Z` removed it, `Ctrl+Shift+Z`
+  recreated it, with status messages and the status-bar `Undo: ...` indicator;
+  filesystem integration tests cover create/rename/copy/move/trash/restore
+  undo/redo round-trips, non-empty folder protection and cancellation.
 - Grid view (image and video-frame thumbnails generated and refreshed
   asynchronously; video frames via `ffmpeg`, including short-clip fallback),
   list view (Type/Size/Modified/Permissions data, sort bar, hidden native

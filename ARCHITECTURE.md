@@ -30,7 +30,7 @@ other in a cycle; the registry enforces this at build time.
 | --- | --- |
 | `hyprfiles-core` | `Location` (normalized URI with path/URI parsing, relative resolution, parent, breadcrumbs), `FileEntry`, `FileKind`/`classify`, view and sort specs (`sort_entries`), size/speed/ETA/mode formatting. No I/O. |
 | `hyprfiles-navigation` | Browser-style back/forward `History`, `standard_places()` (Home, Desktop, Documents, Downloads, Pictures, Music, Videos, Trash, File System via GLib special dirs) and in-directory `NameFilter`. |
-| `hyprfiles-filesystem` | GIO/GFile-backed directory listing, entry lookup, opening with the default application, directory size, create/rename/duplicate/symlink/trash/permanent-delete/**restore-from-trash**, name validation and unique naming, cancellation and `FsError`. |
+| `hyprfiles-filesystem` | GIO/GFile-backed directory listing, entry lookup, opening with the default application, directory size, create/rename/duplicate/symlink/trash/permanent-delete/**restore-from-trash**, name validation and unique naming, reversible `UndoAction`/`UndoEntry` operations (including trash-to-undo record lookup), cancellation and `FsError`. |
 | `hyprfiles-search` | Query model (`SearchQuery`, MIME/size/time bounds), cancellable filesystem walker with incremental events, and an optional disposable TSV filename index with in-memory querying. |
 | `hyprfiles-transfers` | Async transfer queue: semaphore-bounded workers, per-job pause/resume/cancel/conflict control blocks, streaming local copy with temporary partial-file cleanup, GIO remote fallback, events, history and reports. |
 | `hyprfiles-archive` | Format detection and in-process listing, extraction and creation for ZIP, TAR, TAR.GZ, TAR.XZ and 7Z; safety validation; configurable size/ratio/entry limits; optional ZIP/7Z passwords. |
@@ -69,6 +69,29 @@ macro). All user intents are expressed as `AppMsg` variants:
     inspector rebuilds on `inspector_rev`; the transfer dock rebuilds on
     `transfers_rev`; status text, busy indicator and transfer label are cheap
     per-update synchronization.
+  - **Live directory monitoring** (`watcher.rs`): `DirectoryWatchers` keeps one
+    GIO `FileMonitor` per non-`recent:///` location shown in any pane, removes
+    monitors for closed/navigated-away locations, disconnects handlers and
+    cancels monitors on shutdown, and remembers unsupported schemes. Monitor
+    events send `AppMsg::DirectoryEvent`; `AppModel` coalesces them for 250 ms
+    and calls `ops::refresh_pane_in_place` for matching panes. Soft refreshes
+    keep existing entries visible until `ListingRefreshed` arrives, replace
+    entries without clearing the view, prune only vanished selections, keep
+    the preview target stable when the selection survives, and restore the
+    vertical scroll offset after the store repopulates. `F5` remains the
+    fallback when a backend cannot monitor a scheme.
+  - **Undo/Redo**: `AppModel` owns bounded `undo_stack`/`redo_stack` of
+    `hyprfiles_filesystem::UndoEntry` values and an `undo_in_progress` guard.
+    `UndoableOpDone` records entries for create/rename/bulk-rename/duplicate/
+    Trash/restore tasks (partial successes still record their successful
+    paths); finished copy/move transfer reports include `completed`
+    source→destination pairs only for newly created destinations (replaced or
+    merged destinations are omitted). `Ctrl+Z`/`Ctrl+Shift+Z` (`win.undo` /
+    `win.redo`) pop an entry, execute `UndoAction::undo/redo` on a worker with
+    the shared cancel flag, push it to the opposite stack on success, refresh
+    all panes, and restore the entry to its original stack on failure.
+    `UndoAction` mutates trash locations in place so repeated trash/restore
+    cycles stay reversible. New operations clear redo history.
 - **Theme and icon integration** (`palette.rs`, `icons.rs`): no hardcoded UI
   palette, no light/dark assumptions, no polling. Layout CSS (`lib.rs`)
   contains only structural rules plus generated `@hpf_*` semantic aliases for

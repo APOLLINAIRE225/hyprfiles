@@ -121,6 +121,15 @@ pub struct ItemError {
     pub message: String,
 }
 
+/// A successfully transferred top-level item whose destination path can be
+/// used for undo/redo. Replaced or merged destinations are omitted because
+/// their previous contents cannot be restored safely.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TransferItem {
+    pub source: Location,
+    pub destination: Location,
+}
+
 /// Final result of a transfer job.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TransferReport {
@@ -133,6 +142,7 @@ pub struct TransferReport {
     pub items_total: u64,
     pub bytes_transferred: u64,
     pub errors: Vec<ItemError>,
+    pub completed: Vec<TransferItem>,
     pub duration_ms: u128,
 }
 
@@ -147,6 +157,7 @@ impl Default for TransferReport {
             items_total: 0,
             bytes_transferred: 0,
             errors: Vec::new(),
+            completed: Vec::new(),
             duration_ms: 0,
         }
     }

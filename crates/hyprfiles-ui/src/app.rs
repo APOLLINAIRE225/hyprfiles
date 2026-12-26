@@ -11,12 +11,13 @@ use crate::widgets::AppWidgets;
 use gtk::gio::prelude::FileMonitorExt;
 use gtk::prelude::*;
 use hyprfiles_core::{Location, SortOrder};
+use hyprfiles_filesystem::{CreatedEntry, FilePair, TrashPair, UndoAction, UndoEntry};
 use hyprfiles_plugins::PluginRegistry;
 use hyprfiles_settings::{Settings, load_settings};
 use hyprfiles_transfers::{TransferEngine, TransferEvent, TransferKind};
 use relm4::{ComponentParts, ComponentSender, Sender, SimpleComponent};
 use std::cell::Cell;
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -201,27 +202,42 @@ fn trash_selection(model: &mut AppModel, sender: &ComponentSender<AppModel>) {
         return;
     }
     let count = locations.len();
-    ops::start_task(
+    ops::start_undoable_task(
         model,
         format!("Moving {count} item(s) to Trash"),
         sender,
         true,
         move |_| {
+            let mut pairs = Vec::new();
             let mut done = 0usize;
             let mut errors = Vec::new();
             for location in &locations {
-                match hyprfiles_filesystem::trash(location) {
-                    Ok(()) => done += 1,
+                match hyprfiles_filesystem::trash_with_record(location) {
+                    Ok(Some(pair)) => {
+                        done += 1;
+                        pairs.push(pair);
+                    }
+                    Ok(None) => done += 1,
                     Err(err) => errors.push(format!("{}: {err}", location.display_path())),
                 }
             }
+            let entry = (!pairs.is_empty()).then(|| {
+                UndoEntry::new(
+                    format!("Move {} item(s) to Trash", pairs.len()),
+                    UndoAction::Trash { pairs },
+                )
+            });
             if errors.is_empty() {
-                Ok(format!("Moved {done} item(s) to Trash"))
+                (true, format!("Moved {done} item(s) to Trash"), entry)
             } else {
-                Err(format!(
-                    "Moved {done} of {count} item(s) to Trash:\n{}",
-                    errors.join("\n")
-                ))
+                (
+                    false,
+                    format!(
+                        "Moved {done} of {count} item(s) to Trash:\n{}",
+                        errors.join("\n")
+                    ),
+                    entry,
+                )
             }
         },
     );
@@ -236,6 +252,7 @@ fn delete_selection(model: &mut AppModel, sender: &ComponentSender<AppModel>) {
         return;
     }
     let count = locations.len();
+    model.redo_stack.clear();
     ops::start_task(
         model,
         format!("Deleting {count} item(s) permanently"),
@@ -347,6 +364,58 @@ fn refresh_palette(model: &mut AppModel) {
         model.bump_sidebar();
         model.bump_inspector();
     }
+}
+
+fn start_undo_redo(model: &mut AppModel, was_undo: bool, sender: &ComponentSender<AppModel>) {
+    if model.undo_in_progress {
+        sender.input(AppMsg::Status("Undo/redo is already running".to_string()));
+        return;
+    }
+    let entry = if was_undo {
+        model.undo_stack.pop()
+    } else {
+        model.redo_stack.pop()
+    };
+    let Some(mut entry) = entry else {
+        sender.input(AppMsg::Status(if was_undo {
+            "Nothing to undo".to_string()
+        } else {
+            "Nothing to redo".to_string()
+        }));
+        return;
+    };
+    model.undo_in_progress = true;
+    let label = if was_undo {
+        format!("Undoing {}", entry.label)
+    } else {
+        format!("Redoing {}", entry.label)
+    };
+    let (id, cancel) = model.start_busy(label);
+    let sender = sender.clone();
+    let _ = std::thread::Builder::new()
+        .name(format!("hyprfiles-undo-{id}"))
+        .spawn(move || {
+            let action_label = entry.label.clone();
+            let result = if was_undo {
+                entry.action.undo(cancel.as_ref())
+            } else {
+                entry.action.redo(cancel.as_ref())
+            }
+            .map(|()| {
+                if was_undo {
+                    format!("Undid {action_label}")
+                } else {
+                    format!("Redid {action_label}")
+                }
+            })
+            .map_err(|err| err.to_string());
+            sender.input(AppMsg::UndoRedoDone {
+                id,
+                was_undo,
+                entry,
+                result,
+            });
+        });
 }
 
 fn spawn_devices_refresh(sender: &ComponentSender<AppModel>) {
@@ -658,6 +727,12 @@ impl SimpleComponent for AppModel {
             thumb_rev: 0,
             focus_rev: 0,
             pending_select: None,
+            directory_watchers: crate::watcher::DirectoryWatchers::new(),
+            pending_directory_events: BTreeSet::new(),
+            directory_refresh_timer: None,
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            undo_in_progress: false,
             last_synced_tab: Cell::new(0),
             search_ignore: Cell::new(false),
             dialog_open: Cell::new(false),
@@ -712,6 +787,7 @@ impl SimpleComponent for AppModel {
         model.bump_path();
         model.bump_tabs();
         model.bump_sidebar();
+        model.sync_directory_watches(&sender);
         model.load_tab(0, &sender);
         model.update_view(&mut widgets, sender.clone());
 
@@ -982,6 +1058,70 @@ impl SimpleComponent for AppModel {
                     }
                 }
             }
+            AppMsg::DirectoryEvent { uri } => {
+                self.pending_directory_events.insert(uri);
+                if self.directory_refresh_timer.is_none() {
+                    let s = sender.clone();
+                    let source =
+                        gtk::glib::timeout_add_local(Duration::from_millis(250), move || {
+                            s.input(AppMsg::DirtyDirectoriesReady);
+                            gtk::glib::ControlFlow::Break
+                        });
+                    self.directory_refresh_timer = Some(source);
+                }
+            }
+            AppMsg::DirtyDirectoriesReady => {
+                self.directory_refresh_timer = None;
+                let dirty = std::mem::take(&mut self.pending_directory_events);
+                if !dirty.is_empty() {
+                    self.refresh_watched_directories(&dirty, &sender);
+                }
+            }
+            AppMsg::ListingRefreshed {
+                tab_id,
+                pane,
+                generation,
+                location,
+                result,
+            } => {
+                let Some(index) = self.tab_index_by_id(tab_id) else {
+                    return;
+                };
+                let mut stale_selection = false;
+                {
+                    let state = self.tabs[index].pane_mut(pane);
+                    if state.list_generation != generation || state.location != location {
+                        return;
+                    }
+                    state.loading = false;
+                    match result {
+                        Ok(entries) => {
+                            state.entries = entries;
+                            state.error = None;
+                        }
+                        Err(err) => {
+                            if state.search_results.is_none() {
+                                state.entries.clear();
+                            }
+                            state.error = Some(err);
+                        }
+                    }
+                    let visible = state.visible_entries();
+                    let before = state.selection.len();
+                    state
+                        .selection
+                        .retain(|loc| visible.iter().any(|entry| &entry.location == loc));
+                    if state.selection.len() != before {
+                        state.selection_rev = state.selection_rev.wrapping_add(1);
+                        stale_selection = true;
+                    }
+                    state.content_changed();
+                }
+                let active = self.active_tab_id() == tab_id && self.active_pane_id() == pane;
+                if active && stale_selection {
+                    ops::request_preview(self, &sender);
+                }
+            }
             AppMsg::SelectionChanged { pane, locations } => {
                 let tab_index = self.active_tab.min(self.tabs.len() - 1);
                 let dual = self.tabs[tab_index].dual;
@@ -1240,6 +1380,72 @@ impl SimpleComponent for AppModel {
                     self.refresh_all_panes(&sender);
                 }
             }
+            AppMsg::UndoableOpDone {
+                id,
+                ok,
+                message,
+                refresh,
+                entry,
+            } => {
+                self.finish_busy(id);
+                if ok {
+                    self.status(message);
+                } else {
+                    self.pending_select = None;
+                    self.status(
+                        message
+                            .lines()
+                            .next()
+                            .unwrap_or("Operation failed")
+                            .to_string(),
+                    );
+                    dialogs::show_error(&self.window, "Operation Failed", &message);
+                }
+                if let Some(entry) = entry {
+                    self.record_undo(entry);
+                }
+                if refresh {
+                    self.refresh_all_panes(&sender);
+                }
+            }
+            AppMsg::Undo => start_undo_redo(self, true, &sender),
+            AppMsg::Redo => start_undo_redo(self, false, &sender),
+            AppMsg::UndoRedoDone {
+                id,
+                was_undo,
+                entry,
+                result,
+            } => {
+                self.finish_busy(id);
+                self.undo_in_progress = false;
+                match result {
+                    Ok(message) => {
+                        if was_undo {
+                            self.push_redo(entry);
+                        } else {
+                            self.push_undo_preserving_redo(entry);
+                        }
+                        self.status(message);
+                        self.refresh_all_panes(&sender);
+                    }
+                    Err(message) => {
+                        // Put the entry back so a transient failure does not
+                        // silently discard the user's undo/redo step.
+                        if was_undo {
+                            self.push_undo_preserving_redo(entry);
+                        } else {
+                            self.push_redo(entry);
+                        }
+                        let title = if was_undo {
+                            "Undo Failed"
+                        } else {
+                            "Redo Failed"
+                        };
+                        self.status(message.clone());
+                        dialogs::show_error(&self.window, title, &message);
+                    }
+                }
+            }
             AppMsg::Transfer(event) => {
                 self.handle_transfer_event(event, &sender);
             }
@@ -1478,7 +1684,7 @@ impl SimpleComponent for AppModel {
                     return;
                 }
                 let count = locations.len();
-                ops::start_task(
+                ops::start_undoable_task(
                     self,
                     if count == 1 {
                         "Duplicating item".to_string()
@@ -1488,23 +1694,40 @@ impl SimpleComponent for AppModel {
                     &sender,
                     true,
                     move |_| {
+                        let mut pairs = Vec::new();
                         let mut done = 0usize;
                         let mut errors = Vec::new();
                         for location in &locations {
                             match hyprfiles_filesystem::duplicate(location) {
-                                Ok(_new_location) => done += 1,
+                                Ok(new_location) => {
+                                    done += 1;
+                                    pairs.push(FilePair {
+                                        from: location.clone(),
+                                        to: new_location,
+                                    });
+                                }
                                 Err(err) => {
                                     errors.push(format!("{}: {err}", location.display_name()))
                                 }
                             }
                         }
+                        let entry = (!pairs.is_empty()).then(|| {
+                            UndoEntry::new(
+                                format!("Duplicate {} item(s)", pairs.len()),
+                                UndoAction::Copy { pairs },
+                            )
+                        });
                         if errors.is_empty() {
-                            Ok(format!("Duplicated {done} item(s)"))
+                            (true, format!("Duplicated {done} item(s)"), entry)
                         } else {
-                            Err(format!(
-                                "Duplicated {done} of {count} item(s):\n{}",
-                                errors.join("\n")
-                            ))
+                            (
+                                false,
+                                format!(
+                                    "Duplicated {done} of {count} item(s):\n{}",
+                                    errors.join("\n")
+                                ),
+                                entry,
+                            )
                         }
                     },
                 );
@@ -1578,10 +1801,24 @@ impl SimpleComponent for AppModel {
                 }
                 self.pending_select = Some(target);
                 let label = format!("Creating folder {name}");
-                ops::start_task(self, label, &sender, true, move |_| {
-                    hyprfiles_filesystem::create_directory(&parent, &name)
-                        .map(|location| format!("Created folder {}", location.display_name()))
-                        .map_err(|err| format!("Could not create folder “{name}”: {err}"))
+                ops::start_undoable_task(self, label, &sender, true, move |_| {
+                    match hyprfiles_filesystem::create_directory(&parent, &name) {
+                        Ok(location) => (
+                            true,
+                            format!("Created folder {}", location.display_name()),
+                            Some(UndoEntry::new(
+                                format!("Create folder {}", location.display_name()),
+                                UndoAction::Create {
+                                    entries: vec![CreatedEntry::Directory(location)],
+                                },
+                            )),
+                        ),
+                        Err(err) => (
+                            false,
+                            format!("Could not create folder “{name}”: {err}"),
+                            None,
+                        ),
+                    }
                 });
             }
             AppMsg::CreateFile {
@@ -1603,10 +1840,24 @@ impl SimpleComponent for AppModel {
                 }
                 self.pending_select = Some(target);
                 let label = format!("Creating file {name}");
-                ops::start_task(self, label, &sender, true, move |_| {
-                    hyprfiles_filesystem::create_file(&parent, &name)
-                        .map(|location| format!("Created file {}", location.display_name()))
-                        .map_err(|err| format!("Could not create file “{name}”: {err}"))
+                ops::start_undoable_task(self, label, &sender, true, move |_| {
+                    match hyprfiles_filesystem::create_file(&parent, &name) {
+                        Ok(location) => (
+                            true,
+                            format!("Created file {}", location.display_name()),
+                            Some(UndoEntry::new(
+                                format!("Create file {}", location.display_name()),
+                                UndoAction::Create {
+                                    entries: vec![CreatedEntry::File(location)],
+                                },
+                            )),
+                        ),
+                        Err(err) => (
+                            false,
+                            format!("Could not create file “{name}”: {err}"),
+                            None,
+                        ),
+                    }
                 });
             }
             AppMsg::RenameTo {
@@ -1634,12 +1885,29 @@ impl SimpleComponent for AppModel {
                 self.pending_select = Some(to.clone());
                 let from_label = from.display_name();
                 let label = format!("Renaming {from_label} to {new_name}");
-                ops::start_task(self, label, &sender, true, move |_| {
+                ops::start_undoable_task(self, label, &sender, true, move |_| {
                     match hyprfiles_filesystem::rename(&from, &new_name) {
-                        Ok(location) => Ok(format!("Renamed to {}", location.display_name())),
-                        Err(err) => Err(format!(
-                            "Could not rename “{from_label}” to “{new_name}”: {err}"
-                        )),
+                        Ok(location) => {
+                            let entry = UndoEntry::new(
+                                format!("Rename {from_label} to {}", location.display_name()),
+                                UndoAction::Rename {
+                                    pairs: vec![FilePair {
+                                        from: from.clone(),
+                                        to: location.clone(),
+                                    }],
+                                },
+                            );
+                            (
+                                true,
+                                format!("Renamed to {}", location.display_name()),
+                                Some(entry),
+                            )
+                        }
+                        Err(err) => (
+                            false,
+                            format!("Could not rename “{from_label}” to “{new_name}”: {err}"),
+                            None,
+                        ),
                     }
                 });
             }
@@ -1673,25 +1941,83 @@ impl SimpleComponent for AppModel {
                 }
                 self.pending_select = Some(link);
                 let label = format!("Creating link {name}");
-                ops::start_task(self, label, &sender, true, move |_| {
-                    hyprfiles_filesystem::create_symlink(&target_location, &parent, Some(&name))
-                        .map(|location| format!("Created link {}", location.display_name()))
-                        .map_err(|err| format!("Could not create link “{name}”: {err}"))
+                ops::start_undoable_task(self, label, &sender, true, move |_| {
+                    match hyprfiles_filesystem::create_symlink(
+                        &target_location,
+                        &parent,
+                        Some(&name),
+                    ) {
+                        Ok(location) => (
+                            true,
+                            format!("Created link {}", location.display_name()),
+                            Some(UndoEntry::new(
+                                format!("Create link {}", location.display_name()),
+                                UndoAction::Create {
+                                    entries: vec![CreatedEntry::Symlink {
+                                        link: location,
+                                        target: target_location,
+                                    }],
+                                },
+                            )),
+                        ),
+                        Err(err) => (
+                            false,
+                            format!("Could not create link “{name}”: {err}"),
+                            None,
+                        ),
+                    }
                 });
             }
             AppMsg::RestoreTrash {
-                location,
+                locations,
                 refresh_uri,
             } => {
                 let _ = refresh_uri;
-                let label = format!("Restoring {}", location.display_name());
-                ops::start_task(self, label, &sender, true, move |_| {
-                    match hyprfiles_filesystem::restore_from_trash(&location) {
-                        Ok(restored) => Ok(format!("Restored to {}", restored.display_path())),
-                        Err(err) => Err(format!(
-                            "Could not restore {}: {err}",
-                            location.display_name()
-                        )),
+                if locations.is_empty() {
+                    sender.input(AppMsg::Status(
+                        "Select one or more trashed items to restore".to_string(),
+                    ));
+                    return;
+                }
+                let count = locations.len();
+                let label = if count == 1 {
+                    format!("Restoring {}", locations[0].display_name())
+                } else {
+                    format!("Restoring {count} items")
+                };
+                ops::start_undoable_task(self, label, &sender, true, move |_| {
+                    let mut pairs = Vec::new();
+                    let mut done = 0usize;
+                    let mut errors = Vec::new();
+                    for location in &locations {
+                        match hyprfiles_filesystem::restore_from_trash(location) {
+                            Ok(restored) => {
+                                done += 1;
+                                pairs.push(TrashPair {
+                                    original: restored,
+                                    trash: location.clone(),
+                                });
+                            }
+                            Err(err) => errors.push(format!("{}: {err}", location.display_name())),
+                        }
+                    }
+                    let entry = (!pairs.is_empty()).then(|| {
+                        UndoEntry::new(
+                            format!("Restore {} item(s) from Trash", pairs.len()),
+                            UndoAction::RestoreTrash { pairs },
+                        )
+                    });
+                    if errors.is_empty() {
+                        (true, format!("Restored {done} item(s) from Trash"), entry)
+                    } else {
+                        (
+                            false,
+                            format!(
+                                "Restored {done} of {count} item(s) from Trash:\n{}",
+                                errors.join("\n")
+                            ),
+                            entry,
+                        )
                     }
                 });
             }
@@ -1808,6 +2134,7 @@ impl SimpleComponent for AppModel {
                     });
             }
         }
+        self.sync_directory_watches(&sender);
     }
 
     fn update_view(&self, widgets: &mut Self::Widgets, sender: ComponentSender<Self>) {
@@ -1831,6 +2158,10 @@ impl SimpleComponent for AppModel {
         if let (Some(monitor), Some(id)) = (&self.dank_monitor, self.dank_monitor_id.take()) {
             monitor.disconnect(id);
             monitor.cancel();
+        }
+        self.directory_watchers.shutdown();
+        if let Some(timer) = self.directory_refresh_timer.take() {
+            timer.remove();
         }
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::style_context_remove_provider_for_display(&display, &self.palette_provider);

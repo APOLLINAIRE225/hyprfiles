@@ -84,6 +84,15 @@ fn copy_files_directories_permissions_and_symlinks() {
     assert_eq!(report.kind, TransferKind::Copy);
     assert_eq!(report.items_done, report.items_total);
     assert_eq!(report.bytes_transferred, 11 + 18 + 100_000);
+    assert_eq!(
+        report.completed.len(),
+        4,
+        "newly created top-level items are recorded for undo"
+    );
+    assert!(report.completed.iter().any(|item| {
+        item.source == loc(&src.path().join("tree"))
+            && item.destination == loc(&dst.path().join("tree"))
+    }));
 
     assert_eq!(
         fs::read(dst.path().join("plain.txt")).unwrap(),
@@ -193,6 +202,11 @@ fn conflict_skip_rename_replace_and_auto_policy() {
         b"new content"
     );
     assert_eq!(fs::read(dst.path().join("note.txt")).unwrap(), b"old");
+    assert_eq!(report.completed.len(), 1);
+    assert_eq!(
+        report.completed[0].destination,
+        loc(&dst.path().join("note (1).txt"))
+    );
 
     // Replace overwrites atomically.
     submit(
@@ -212,6 +226,10 @@ fn conflict_skip_rename_replace_and_auto_policy() {
     assert_eq!(
         fs::read(dst.path().join("note.txt")).unwrap(),
         b"new content"
+    );
+    assert!(
+        report.completed.is_empty(),
+        "replacing a destination is not undoable"
     );
 
     // Automatic Rename policy via options: no Conflict event is emitted.

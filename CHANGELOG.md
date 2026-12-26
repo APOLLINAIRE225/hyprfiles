@@ -4,6 +4,22 @@ All notable changes to HyprFiles are documented in this file. The format
 follows [Keep a Changelog](https://keepachangelog.com/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Live directory monitoring**: GIO `GFileMonitor` watchers for every displayed
+  folder, 250 ms event coalescing, in-place soft refresh preserving selection
+  and vertical scroll position, automatic pruning of vanished selections and
+  graceful fallback to `F5` for unsupported schemes/backends.
+- **Undo/Redo**: `Ctrl+Z` / `Ctrl+Shift+Z`, Edit menu, command palette and
+  status-bar indicator for create file/folder/symlink, rename/bulk rename,
+  duplicate, copy/move transfers with newly created destinations, and
+  Trash/restore operations. Includes reversible trash-location tracking,
+  redo clearing on new operations, partial-success recording, safe refusal to
+  remove non-empty folders when undoing creation, and worker-thread execution
+  with cancellation checks.
+
 ## [0.1.0] — 2026-12-25
 
 Initial public release.

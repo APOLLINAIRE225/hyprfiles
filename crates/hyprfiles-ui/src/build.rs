@@ -21,6 +21,8 @@ pub fn header_menu() -> gio::Menu {
     menu.append_section(None, &create);
 
     let edit = gio::Menu::new();
+    edit.append(Some("Undo"), Some("win.undo"));
+    edit.append(Some("Redo"), Some("win.redo"));
     edit.append(Some("Paste"), Some("win.paste"));
     edit.append(Some("Select All"), Some("win.select-all"));
     edit.append(Some("Deselect All"), Some("win.deselect-all"));

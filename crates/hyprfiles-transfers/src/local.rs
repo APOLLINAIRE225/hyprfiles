@@ -4,8 +4,10 @@
 use crate::control::{ConflictDecision, JobControl};
 use crate::engine::EngineInner;
 use crate::{
-    ItemError, JobId, TransferEvent, TransferKind, TransferOptions, TransferReport, TransferRequest,
+    ItemError, JobId, TransferEvent, TransferItem, TransferKind, TransferOptions, TransferReport,
+    TransferRequest,
 };
+use hyprfiles_core::Location;
 use std::fs::{self, File, FileTimes, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
@@ -144,6 +146,10 @@ struct Runner<'a> {
     /// Replace existing destinations for the current top-level source.
     replace_existing: bool,
     cancelled: bool,
+    /// Actual destination chosen for the current top-level source and whether
+    /// it was newly created (safe to remove when undoing a copy).
+    current_destination: Option<PathBuf>,
+    current_destination_created: bool,
 }
 
 impl Runner<'_> {
@@ -254,7 +260,15 @@ impl Runner<'_> {
         is_dir: bool,
         top_level: bool,
     ) -> Result<Option<PathBuf>, ()> {
+        if top_level {
+            self.current_destination = None;
+            self.current_destination_created = false;
+        }
         if !exists(&dest) {
+            if top_level {
+                self.current_destination = Some(dest.clone());
+                self.current_destination_created = true;
+            }
             return Ok(Some(dest));
         }
         if !top_level && self.replace_existing {
@@ -263,14 +277,43 @@ impl Runner<'_> {
         match self.ask_conflict(source, &dest, is_dir) {
             ConflictDecision::Replace => {
                 self.replace_existing = true;
+                if top_level {
+                    self.current_destination = Some(dest.clone());
+                    self.current_destination_created = false;
+                }
                 Ok(Some(dest))
             }
             ConflictDecision::Skip => Ok(None),
             ConflictDecision::Rename => {
                 self.replace_existing = false;
-                Ok(Some(unique_dest(&dest)))
+                let renamed = unique_dest(&dest);
+                if top_level {
+                    self.current_destination = Some(renamed.clone());
+                    self.current_destination_created = true;
+                }
+                Ok(Some(renamed))
             }
             ConflictDecision::Cancel => Err(()),
+        }
+    }
+
+    fn record_completed(&mut self, source: &Location, errors_before: usize, skipped_before: u64) {
+        if self.cancelled
+            || !self.current_destination_created
+            || self.report.errors.len() != errors_before
+            || self.report.skipped != skipped_before
+        {
+            return;
+        }
+        let Some(destination) = self.current_destination.take() else {
+            return;
+        };
+        self.current_destination_created = false;
+        if exists(&destination) {
+            self.report.completed.push(TransferItem {
+                source: source.clone(),
+                destination: Location::from_path(&destination),
+            });
         }
     }
 
@@ -553,6 +596,8 @@ pub(crate) fn execute(
         last_emit: Instant::now(),
         replace_existing: false,
         cancelled: false,
+        current_destination: None,
+        current_destination_created: false,
     };
     match request.kind {
         TransferKind::Copy => copy_all(&mut runner, request, &dest_dir),
@@ -580,8 +625,14 @@ fn copy_all(runner: &mut Runner<'_>, request: &TransferRequest, dest_dir: &Path)
             continue;
         };
         runner.replace_existing = false;
+        runner.current_destination = None;
+        runner.current_destination_created = false;
+        let errors_before = runner.report.errors.len();
+        let skipped_before = runner.report.skipped;
         let dest = dest_dir.join(name);
-        if !runner.copy_entry(&source, dest, true, &mut dir_modes) {
+        let ok = runner.copy_entry(&source, dest, true, &mut dir_modes);
+        runner.record_completed(source_loc, errors_before, skipped_before);
+        if !ok {
             break;
         }
     }
@@ -620,6 +671,10 @@ fn move_all(
         };
         let is_dir = source_meta.is_dir();
         runner.replace_existing = false;
+        runner.current_destination = None;
+        runner.current_destination_created = false;
+        let errors_before = runner.report.errors.len();
+        let skipped_before = runner.report.skipped;
         let dest = match runner.resolve_dest(&source, dest_dir.join(&name), is_dir, true) {
             Err(()) => break,
             Ok(None) => {
@@ -645,6 +700,7 @@ fn move_all(
                     runner.done_items += moved.items;
                     runner.done_bytes += moved.bytes;
                     runner.emit_progress(true);
+                    runner.record_completed(source_loc, errors_before, skipped_before);
                     continue;
                 }
                 Err(err) if err.raw_os_error() == Some(EXDEV) => {
@@ -658,7 +714,6 @@ fn move_all(
             }
         }
         let dest_was_absent = !exists(&dest);
-        let errors_before = runner.report.errors.len();
         if !runner.copy_entry(&source, dest.clone(), false, &mut dir_modes) {
             if dest_was_absent {
                 let _ = remove_any(&dest);
@@ -683,5 +738,6 @@ fn move_all(
                 format!("copied, but could not remove source: {err}"),
             );
         }
+        runner.record_completed(source_loc, errors_before, skipped_before);
     }
 }

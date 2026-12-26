@@ -21,6 +21,8 @@ pub const DEFAULT_SHORTCUTS: &[(&str, &str)] = &[
     ("win.close-tab", "<Control>w"),
     ("win.new-folder", "<Control><Shift>n"),
     ("win.new-file", "<Control><Alt>n"),
+    ("win.undo", "<Control>z"),
+    ("win.redo", "<Control><Shift>z"),
     ("win.rename", "F2"),
     ("win.copy", "<Control>c"),
     ("win.cut", "<Control>x"),

@@ -171,6 +171,9 @@ fn sync_status(model: &AppModel, widgets: &mut AppWidgets) {
     if active_jobs > 0 {
         right_parts.push(format!("{active_jobs} active transfer(s)"));
     }
+    if let Some(entry) = model.undo_stack.last() {
+        right_parts.push(format!("Undo: {}", entry.label));
+    }
     let right = right_parts.join("  ·  ");
     if widgets.status_right.label().as_str() != right.as_str() {
         widgets.status_right.set_label(&right);
