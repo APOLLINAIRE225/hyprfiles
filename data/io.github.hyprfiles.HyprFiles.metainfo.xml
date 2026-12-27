@@ -32,7 +32,8 @@
     <control>keyboard</control>
   </supports>
   <content_rating type="oars-1.1"/>
-  <url type="homepage">https://github.com/APOLLINAIRE225/hyprfiles</url>
+  <url type="homepage">https://apollinaire.tech/software/linux/HyprFiles</url>
+  <url type="vcs-browser">https://github.com/APOLLINAIRE225/hyprfiles</url>
   <developer_name>HyprFiles Contributors</developer_name>
   <releases>
     <release version="0.2.0" date="2026-12-26">

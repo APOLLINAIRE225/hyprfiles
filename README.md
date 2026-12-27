@@ -1,5 +1,9 @@
 # HyprFiles
 
+**Official product page:** [apollinaire.tech/software/linux/HyprFiles](https://apollinaire.tech/software/linux/HyprFiles) ([English](https://apollinaire.tech/en/software/linux/HyprFiles)) · [Releases and downloads](https://github.com/APOLLINAIRE225/hyprfiles/releases) · [Issue tracker](https://github.com/APOLLINAIRE225/hyprfiles/issues)
+
+![HyprFiles main window in a dark theme: sidebar, breadcrumbs, file grid with thumbnails and status bar](docs/screenshots/hero.png)
+
 HyprFiles is a native Linux file manager written in Rust with GTK4, Relm4 and
 GIO/GFile. It is designed to feel at home on any GTK desktop: it follows the
 system light/dark preference, GTK theme, icon theme, fonts, accent colors and
@@ -69,6 +73,20 @@ sidebar so icons are resolved against the new theme.
 
 The application is not a mock-up: every button, menu entry, shortcut, dialog
 and background worker is wired to real filesystem or GIO operations.
+
+## Screenshots
+
+Every screenshot below is an actual capture of HyprFiles 0.2.0 running on
+Linux — no mock-ups or invented interface.
+
+| Main interface (dark theme) | Native theme adaptation (light) |
+| --- | --- |
+| ![Grid view with breadcrumbs, sidebar places, image thumbnails and live folder monitoring](docs/screenshots/main-dark.png) | ![The same folder under a light desktop palette with a blue system accent](docs/screenshots/theme-light.png) |
+| **Dual pane and media preview** | **File inspector and preview** |
+| ![Dual-pane layout with active pane outline, inspector metadata and embedded libmpv video player](docs/screenshots/dual-pane-player.png) | ![Inspector showing type, size, modified date, permissions and a text preview without executing the file](docs/screenshots/inspector-preview.png) |
+
+More screenshots and download instructions are available on the
+[official HyprFiles page](https://apollinaire.tech/software/linux/HyprFiles).
 
 ## Highlights
 
